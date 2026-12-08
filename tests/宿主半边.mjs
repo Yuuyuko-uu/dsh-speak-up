@@ -493,6 +493,65 @@ const m = 甲.收到的[0]
 报('0.2.9：那句念头里带了「现在几点」（宿主的时间注入会被 refreshIntervalMs 跳过，不能只靠它）',
   /现在这会儿是 \d+ 月 \d+ 日 周[日一二三四五六] \S+ \d{1,2}:\d{2}/.test(m.content[0].text), m.content[0].text)
 
+// ---------- ⭐ 0.3.5：绕在念头外面的那几行，也能改 / 也能整行删掉 ----------
+{
+  const s0 = await 调('/dsh-speak-up/state', {})
+  报('state 里带着默认那两句（设置页「恢复默认」要用原文）',
+    !!s0.默认 && String(s0.默认.说明句 || '').includes('心里冒出来的念头') && String(s0.默认.时间句 || '').includes('{月}'),
+    JSON.stringify(s0.默认 || null))
+
+  await 调('/dsh-speak-up/save', { 块标记: true, 说明句: '（这是我自己的念头。）', 时间句: '（{时段} · {时}:{分} · 周{周}）' })
+  甲.收到的.length = 0
+  await 调('/dsh-speak-up/roll', { 模式: '真发' })
+  const 文本 = 甲.收到的.length ? 甲.收到的[0].content[0].text : ''
+  报('改过的说明句原样进块', 文本.includes('（这是我自己的念头。）'), 文本)
+  报('时间句里的占位符都换掉了（{月}{日}{周}{时段}{时}{分}）', !/\{(月|日|周|时段|时|分)\}/.test(文本), 文本)
+  报('块的外形没变：<speak-up> 起头、</speak-up> 收尾、念头在最后一行',
+    文本.startsWith('<speak-up>') && 文本.trimEnd().endsWith('</speak-up>'), 文本)
+
+  // ⭐ 她要的是「整行删掉」：清空 = 这一行不要，**不是**被默认句顶回来
+  await 调('/dsh-speak-up/save', { 说明句: '   ' })
+  甲.收到的.length = 0
+  await 调('/dsh-speak-up/roll', { 模式: '真发' })
+  const 无说明 = 甲.收到的.length ? 甲.收到的[0].content[0].text : ''
+  报('说明句清空（只剩空格也算）→ 这一行真的没了，不回落默认',
+    !无说明.includes('心里冒出来的念头') && !无说明.includes('以下'), 无说明)
+  报('说明句没了之后块里只剩 4 行：<speak-up> / 时间句 / 触发文案 / </speak-up>',
+    无说明.split(String.fromCharCode(10)).length === 4, 无说明)
+
+  await 调('/dsh-speak-up/save', { 说明句: '（念头说明）', 时间句: '' })
+  甲.收到的.length = 0
+  await 调('/dsh-speak-up/roll', { 模式: '真发' })
+  const 无时间 = 甲.收到的.length ? 甲.收到的[0].content[0].text : ''
+  报('时间句清空 → 时间那行也没了（同样不回落默认）',
+    !/现在这会儿是/.test(无时间) && 无时间.split(String.fromCharCode(10)).length === 4, 无时间)
+
+  // 两格都清空 + 块标记关掉 → 就剩触发文案一行
+  await 调('/dsh-speak-up/save', { 说明句: '', 时间句: '', 块标记: false })
+  甲.收到的.length = 0
+  await 调('/dsh-speak-up/roll', { 模式: '真发' })
+  const 光秃秃 = 甲.收到的.length ? 甲.收到的[0].content[0].text : ''
+  报('块标记关掉 + 两格清空 → 只剩触发文案一行',
+    光秃秃.trim() !== '' && !光秃秃.includes('<speak-up>') && !光秃秃.includes('现在这会儿是') &&
+    !光秃秃.includes('心里冒出来的念头') && 光秃秃.split(String.fromCharCode(10)).length === 1, 光秃秃)
+
+  // 认不出的占位符原样保留
+  await 调('/dsh-speak-up/save', { 块标记: true, 说明句: '', 时间句: '（现在是 {不认识的} 点）' })
+  甲.收到的.length = 0
+  await 调('/dsh-speak-up/roll', { 模式: '真发' })
+  const 文本3 = 甲.收到的.length ? 甲.收到的[0].content[0].text : ''
+  报('认不出的占位符原样留着，不炸', 文本3.includes('{不认识的}'), 文本3)
+
+  // 上一版留过 `{块}` 这个占位符（她试过）—— 现在当「不要这一行」，绝不能真发出去
+  await 调('/dsh-speak-up/save', { 说明句: '{块}', 时间句: '{块}' })
+  const s1 = await 调('/dsh-speak-up/state', {})
+  报('配置里留着的旧占位符 {块} 一律当空（不会把「{块}」三个字发出去）',
+    s1.配置.说明句 === '' && s1.配置.时间句 === '',
+    JSON.stringify({ 说明句: s1.配置.说明句, 时间句: s1.配置.时间句 }))
+
+  await 调('/dsh-speak-up/save', { 块标记: true, 说明句: '', 时间句: '' })   // 还原，后面的用例照旧
+}
+
 // ⚠ 这一条现在要显式给「搭话冷却分钟」—— 它以前是偷偷借用「近阈值分钟」的
 // ⭐ 0.2.9：光真发**不**起冷却，所以她得真的开口（喂一条 assistant/message）才拦得住
 await 调('/dsh-speak-up/save', { 搭话冷却分钟: 20 })
