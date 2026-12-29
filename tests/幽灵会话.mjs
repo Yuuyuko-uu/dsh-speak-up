@@ -41,11 +41,19 @@ const 事件 = new Map()
 const 日志 = []
 const 停表们 = []
 const cleanups = []
+// ⭐ 0.3.6：宿主改用 Node 自带的 setInterval（不再注入 timer 服务）；把全局换成能手动滴答的假表。
+globalThis.setInterval = (cb, ms) => {
+  const 表 = { cb, ms, 停了: false, unref() { return this } }
+  停表们.push(表)
+  return 表
+}
+globalThis.clearInterval = (表) => {
+  if (表) 表.停了 = true
+}
 const 假ctx = {
   agents: { get: (id) => [幽灵, 真].find((a) => a.id === String(id)), list: () => [幽灵, 真] },
   sessions: { flush: async () => true },
   webServer: { register: (r) => { 路由.set(r.path, r.handler); return () => 路由.delete(r.path) } },
-  interval: (cb, ms) => { 停表们.push({ cb, ms }); return () => {} },
   logger: { info: (s) => 日志.push(s), warn: (s) => 日志.push(s) },
   effect: (fn) => { const c = fn(); if (typeof c === 'function') cleanups.push(c) },
   on: (n, cb) => { if (!事件.has(n)) 事件.set(n, []); 事件.get(n).push(cb); return () => {} },

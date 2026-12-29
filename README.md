@@ -21,7 +21,11 @@
 所以看到「不适配 / 不支持」之类的提示，基本都是**装到了旧版本** —— 升级到最新版、重启一次 DSH 就好。
 真遇到新版对不上（比如 DSH 刚升级、插件还没跟上），提个 issue，作者会跟着改。
 
-当前实测对照：插件 **0.2.4** ↔ DSH **0.2.1-rc.3**（2026-10-26）
+当前实测对照：插件 **0.3.6** ↔ DSH **0.4.0-rc.1**（2026-12-29；已用 Cordis 4.3 的 `std:timer` 验证能加载、6 条路由注册；自测同时保留 0.3 老接口的兜底）
+
+> DSH 0.4（Cordis 4.3）把定时器服务从 `timer` 改名成 `std:timer`。本插件**不再注入定时器服务**：
+> 到点用 Node 自带的 `setInterval`，换表/卸载时自己清掉。0.4 的 `connection.admit()` 和
+> `Session.snapshotEvents()` 也已经接上，0.3 的老接口仍保留兜底。
 
 ## 装
 
@@ -312,9 +316,9 @@ schema，改之前先备份。）
 
 - `settings.section` 这个槽位名：跟 `dsh-write` / `dsh-fish-memory` 用的是同一个，
   在这台机器上它们是跑通的；换 DSH 版本可能变。
-- 「距它上次说话」用 `ctx.sessionController.inspect(sid)` 翻一次已落盘的历史来找最后一条
-  `user/message`。会话特别长的话这一次读会有点重（一个会话只翻一次，之后靠
-  `session/event` 实时更新）。
+- 「距它上次说话」先读活 Session 自己的 `snapshotEvents()` / `readEvents()` 找最后一条
+  `user/message`（DSH 0.3 / 0.4 都有）；旧宿主才退回 `ctx.sessionController.inspect(sid)`。
+  会话特别长的话这一次读会有点重（一个会话只翻一次，之后靠 `session/event` 实时更新）。
 - `ctx.sessionController.create()` 建「小屋会话」这条路**没实际跑过**，失败会返回一句人话，
   不会静默。
 - 掷骰子**不做持久化**：插件重启后「自己上次开口」的时间和「连着没中」都会归零。

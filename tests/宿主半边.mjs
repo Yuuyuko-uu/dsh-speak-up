@@ -41,6 +41,17 @@ const 日志 = []
 const 停表们 = []
 const cleanups = []
 
+// ⭐ 0.3.6（DSH 0.4）：宿主不再注入 timer 服务，改用 Node 自带的 setInterval。
+//   这里把全局的换成一个能手动滴答的假表（unref 要有，别让真进程被表拖住）。
+globalThis.setInterval = (cb, ms) => {
+  const 表 = { cb, ms, 停了: false, unref() { return this } }
+  停表们.push(表)
+  return 表
+}
+globalThis.clearInterval = (表) => {
+  if (表) 表.停了 = true
+}
+
 // ---- 假会话 / 假 agent / 假标题服务 ----
 const 假会话表 = new Map([
   ['sess-abc', { id: 'sess-abc' }],
@@ -66,7 +77,6 @@ const 乙 = 造agent(ID_长)
 const 假ctx = {
   agents: { get: (id) => [甲, 乙].find((a) => a.id === String(id)), list: () => [甲, 乙] },  sessions: { flush: async () => true },
   webServer: { register: (r) => { 路由.set(r.path, r.handler); return () => 路由.delete(r.path) } },
-  interval: (cb, ms) => { 停表们.push({ cb, ms }); return () => {} },
   logger: { info: (s) => 日志.push(s), warn: (s) => 日志.push(s) },
   effect: (fn) => { const c = fn(); if (typeof c === 'function') cleanups.push(c) },
   on: (n, cb) => { if (!事件.has(n)) 事件.set(n, []); 事件.get(n).push(cb); return () => {} },
@@ -664,7 +674,6 @@ const st2 = await 调('/dsh-speak-up/state')
     agents: { get: () => undefined, list: () => [] },
     sessions: { flush: async () => true },
     webServer: { register: (r) => { 只读路由.set(r.path, r.handler); return () => {} } },
-    interval: () => () => {},
     logger: { info: () => {}, warn: () => {} },
     effect: (fn) => { fn() },
     on: () => () => {},

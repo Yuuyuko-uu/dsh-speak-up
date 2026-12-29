@@ -48,7 +48,6 @@ const 造ctx = (连接) => {
       路由.set(r.path, r.handler)
       return () => 路由.delete(r.path)
     } },
-    interval: () => () => {},
     logger: { info: () => {}, warn: () => {} },
     // ⚠ 立刻执行，但**不要**顺手调用它返回的清理函数 —— 那会把刚注册的路由当场删掉
     effect: (fn) => {
@@ -108,6 +107,25 @@ const 本机头 = { origin: 'http://127.0.0.1:3080', host: '127.0.0.1:3080' }
 
   const r2 = await 发POST(路由, '/dsh-speak-up/save', 本机头)
   报('没有 connection 服务时，本机来源照常放行', r2.码 !== 403, 'HTTP ' + r2.码)
+}
+
+// ④ ⭐ 0.3.6（DSH 0.4）：`connection.requestRejection` 被换成 `connection.admit(req)`。
+//   旧方法不在时，只要宿主 admit 放行，局域网来源也必须放行（不然 issue #12 会再犯一次）。
+{
+  const { ctx, 路由 } = 造ctx({ admit: () => ({ peer: {} }) })
+  插件.apply(ctx)
+  const r1 = await 发POST(路由, '/dsh-speak-up/save', 局域网头)
+  报('DSH 0.4：connection.admit 放行时，局域网来源的 POST 不再 403', r1.码 !== 403, 'HTTP ' + r1.码 + ' ' + r1.原文.slice(0, 60))
+
+  const { ctx: ctx403, 路由: 路由403 } = 造ctx({ admit: () => ({ rejection: 403 }) })
+  插件.apply(ctx403)
+  const r2 = await 发POST(路由403, '/dsh-speak-up/save', 局域网头)
+  报('DSH 0.4：connection.admit 拒绝 403 时照样 403', r2.码 === 403, 'HTTP ' + r2.码)
+
+  const { ctx: ctx401, 路由: 路由401 } = 造ctx({ admit: () => ({ rejection: 401 }) })
+  插件.apply(ctx401)
+  const r3 = await 发POST(路由401, '/dsh-speak-up/save', 本机头)
+  报('DSH 0.4：connection.admit 拒绝 401 时原样 401', r3.码 === 401, 'HTTP ' + r3.码)
 }
 
 try {

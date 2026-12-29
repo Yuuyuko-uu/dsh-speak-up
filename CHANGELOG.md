@@ -1,3 +1,25 @@
+## 0.3.6 — 2026-12-29
+
+**适配 DSH 0.4；删会话后的幽灵 agent 不再被当成活会话**
+
+- 🐞 **DSH 0.4 下整个插件停在 PENDING、设置页和定时器都不出现。**
+  DSH 0.4（Cordis 4.3）把定时器服务的键从 `timer` 改成了 `std:timer`；插件 `inject` 里还写着旧键，
+  永远等不到提供方，宿主就静默停在等待状态。现在不再依赖定时器服务：到点的那张表用 Node 自带的
+  `setInterval`（`unref`，换表/卸载时自己 `clearInterval`），旧版和 0.4 都能跑。
+- 🐞 **DSH 0.4 的 `sessionController.inspect()` 没了**，「距它上次说话」会一直算不出时机因子。
+  现在先读活 Session 自己的 `snapshotEvents()` / `readEvents()`（两版 DSH 都有），
+  找不到活 Session 时才退回旧版 `sessionController.inspect()`。
+- 🐞 **DSH 0.4 把 `connection.requestRejection()` 换成了 `connection.admit(req)`**（返回 `{ peer }` 或
+  `{ rejection }`）。不认新方法的话，从局域网 / 反代打开时保存会再次 403（issue #12 的老病）。
+  现在两个方法都认，只有都没有时才退回自带的来源名单。
+- 🐞 **删会话后残留的幽灵 agent 不再算作活会话**（PR #13）。永久删除会话后，Session 已从
+  `ctx.sessions` 摘掉，但 agent 还留在 `ctx.agents`：设置页会多出删不掉的行、「跟随最近活跃」还会挑中它
+  往里 `followup`。现在 `找agent` / 会话清单 / 跟随分支都先问 `ctx.sessions.get(id)` 还在不在；
+  拿不到 sessions 服务时不过滤，保持老行为。
+- 新增自测：`tests/DSH04兼容.mjs`（4 条：inject 不再含 timer 键、原生定时器挂上、
+  没有 inspect 也能从活 Session 读出历史并算出时机因子）、`tests/守门.mjs` 补 DSH 0.4 `admit` 3 条、
+  `tests/幽灵会话.mjs` 8 条（PR #13）。全套 209 条全过。
+
 ## 0.3.5 — 2026-12-08
 
 **`<speak-up>` 外面那几行，现在也能自己改（含块标记开关、能整行删掉）**
